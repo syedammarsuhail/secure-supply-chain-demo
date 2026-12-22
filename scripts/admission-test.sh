@@ -44,11 +44,14 @@ denied() { # title expected-message manifest
 SIG="not signed by our pipeline"
 ROOT=$(pod t-root "$IMAGE" | sed 's/runAsNonRoot: true, runAsUser: 10001, //')
 wait_for() { # expected-message manifest
+  local out
   for _ in $(seq 40); do
-    if echo "$2" | kubectl apply --dry-run=server -f - 2>&1 | grep -q -- "$1"; then return 0; fi
+    # kubectl exits non-zero on a rejection, so capture first (pipefail would hide the match).
+    out=$(echo "$2" | kubectl apply --dry-run=server -f - 2>&1) || true
+    if grep -q -- "$1" <<<"$out"; then return 0; fi
     sleep 5
   done
-  echo "policy never became active: $1"
+  echo "::error::policy never became active: $1"; return 1
 }
 wait_for "$SIG" "$(pod t-unsigned "$UNSIGNED")"
 wait_for "our registry" "$(pod t-registry docker.io/library/nginx:latest)"
