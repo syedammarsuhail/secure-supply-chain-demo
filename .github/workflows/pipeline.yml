@@ -111,9 +111,9 @@ jobs:
       - name: Push and record the digest
         id: push
         run: |
-          docker tag app:build "$REPO:$GITHUB_SHA"
-          docker push "$REPO:$GITHUB_SHA"
-          image=$(docker inspect --format '{{index .RepoDigests 0}}' "$REPO:$GITHUB_SHA")
+          # skopeo uploads the image that was scanned; "docker push" failed on GHCR with "unknown blob".
+          skopeo copy --digestfile digest.txt docker-daemon:app:build "docker://$REPO:$GITHUB_SHA"
+          image="$REPO@$(cat digest.txt)"
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "digest=${image##*@}" >> "$GITHUB_OUTPUT"
           echo "name=$REPO" >> "$GITHUB_OUTPUT"
@@ -146,11 +146,11 @@ jobs:
         run: |
           for kind in unsigned wrongkey; do
             printf 'FROM app:build\nLABEL demo=%s\n' "$kind" | docker build -t "$REPO:$kind-$GITHUB_SHA" -
-            docker push "$REPO:$kind-$GITHUB_SHA"
-            echo "$kind=$(docker inspect --format '{{index .RepoDigests 0}}' "$REPO:$kind-$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+            skopeo copy --digestfile "$RUNNER_TEMP/$kind.digest" "docker-daemon:$REPO:$kind-$GITHUB_SHA" "docker://$REPO:$kind-$GITHUB_SHA"
+            echo "$kind=$REPO@$(cat "$RUNNER_TEMP/$kind.digest")" >> "$GITHUB_OUTPUT"
           done
           cd "$RUNNER_TEMP" && cosign generate-key-pair
-          cosign sign --yes --key cosign.key "$(docker inspect --format '{{index .RepoDigests 0}}' "$REPO:wrongkey-$GITHUB_SHA")"
+          cosign sign --yes --key cosign.key "$REPO@$(cat wrongkey.digest)"
 
   verify:
     name: "3. Verify signature and SBOM"
