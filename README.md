@@ -75,3 +75,6 @@ cosign verify ghcr.io/syedammarsuhail/secure-supply-chain-demo@sha256:481064c232
 - The Trivy gate ignores flaws that have no fix yet.
 - Protecting `main` matters: whoever can change the workflow there can sign.
 - No network policies, DAST or dependency update automation yet.
+- The "signed but no SBOM" rejection is written in the policy but not tested.
+- Python's indirect dependencies are not hash-locked. The Kyverno manifest, Falco chart and busybox image are pinned by version, not digest.
+- The `unsigned-*` and `wrongkey-*` tags in the package are deliberate test images. Do not run them.
