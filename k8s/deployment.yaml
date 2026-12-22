@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: trains-api, namespace: demo }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: trains-api }
+  template:
+    metadata:
+      labels: { app: trains-api }
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{ name: ghcr }]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: ${IMAGE}
+          ports: [{ name: http, containerPort: 8080 }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+          env:
+            # The value lives in a Secret created at deploy time, never in Git.
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef: { name: app-secret, key: api-key }
+          startupProbe: { httpGet: { path: /healthz, port: http }, failureThreshold: 30, periodSeconds: 2 }
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20 }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }

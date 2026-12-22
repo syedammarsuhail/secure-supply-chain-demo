@@ -1,0 +1,46 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: trusted-registry-by-digest
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: demo }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+    - name: all
+      expression: >-
+        object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: variables.all.all(c, c.image.startsWith('ghcr.io/${REPOSITORY}@sha256:'))
+      message: "images must come from our registry and be pinned by digest"
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: harden-pods
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: demo }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: all
+      expression: object.spec.containers + object.spec.?initContainers.orValue([])
+  validations:
+    - expression: object.spec.?securityContext.?runAsNonRoot.orValue(false) == true && variables.all.all(c, c.?securityContext.?runAsNonRoot.orValue(true) == true)
+      message: "pods must run as non-root"
+    - expression: variables.all.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true)
+      message: "no privilege escalation, and a read-only root filesystem"
+    - expression: variables.all.all(c, c.?resources.?limits.?cpu.hasValue() && c.?resources.?limits.?memory.hasValue())
+      message: "cpu and memory limits are required"

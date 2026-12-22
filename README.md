@@ -1,0 +1,72 @@
+# Secure supply chain demo
+
+From commit to running pod: no secrets in Git, a scanned image, an SBOM, a keyless signature,
+and a cluster that refuses anything else. Everything runs on GitHub's runners.
+
+```mermaid
+flowchart LR
+  A[Commit] --> B{gitleaks}
+  B -->|clean| C[Build once]
+  C --> D{Trivy gate}
+  D -->|pass| E[Push to GHCR]
+  E --> F[Syft SBOM]
+  F --> G[cosign sign + attest<br/>keyless]
+  G --> H[cosign verify]
+  H --> I{Kyverno admission}
+  I -->|our signature| J[Pod runs]
+  I -->|anything else| K[Rejected]
+  L[Falco] -. watches at runtime .-> J
+```
+
+Falco is tested in its own throwaway cluster (job 5).
+
+## How signing works
+
+```mermaid
+sequenceDiagram
+  participant P as Pipeline
+  participant G as GitHub OIDC
+  participant F as Fulcio
+  participant R as Rekor log
+  participant C as GHCR
+  participant K as Kyverno
+  P->>G: who am I?
+  G-->>P: token (repo, workflow, branch)
+  P->>F: token + temporary public key
+  F-->>P: short-lived certificate
+  P->>R: record the signature
+  P->>C: store signature and SBOM next to the image
+  K->>C: read them at deploy time
+  K->>K: is it our workflow on main?
+```
+
+No private key is stored anywhere.
+
+## Threats and controls
+
+| Threat | Control | Proof (pipeline job) |
+|---|---|---|
+| Secret committed to Git | gitleaks over full history | 1 |
+| Vulnerable image shipped | Trivy gate, SARIF report | 2 |
+| Unknown contents | Syft SBOM, signed attestation | 2, 3 |
+| Image swapped in the registry | Deploy by digest, verify signature | 3, 4 |
+| Someone else's signature | Kyverno trusts only this workflow on `main` | 4 |
+| Root or unbounded pod | Kyverno hardening rules | 4 |
+| Attack inside a running container | Falco alert | 5 |
+| Tampered pipeline dependency | Actions and base images pinned by SHA | workflow file |
+
+## Verify it yourself
+
+```bash
+cosign verify ghcr.io/OWNER/REPO@sha256:DIGEST \
+  --certificate-identity https://github.com/OWNER/REPO/.github/workflows/pipeline.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Limits
+
+- A demo on a throwaway `kind` cluster, not a production platform.
+- A signature proves origin and integrity, not that the image has no flaws.
+- The Trivy gate ignores flaws that have no fix yet.
+- Protecting `main` matters: whoever can change the workflow there can sign.
+- No network policies, DAST or dependency update automation yet.
