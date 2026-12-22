@@ -1,0 +1,23 @@
+Pipeline run: https://github.com/syedammarsuhail/secure-supply-chain-demo/actions/runs/51187481075
+Signed image: ghcr.io/syedammarsuhail/secure-supply-chain-demo@sha256:481064c232e39af2dd626e0c045f53321989144c6a3a1b4428a258700c92dea7
+
+First run: the Trivy gate blocked the image (5 HIGH, fixable): https://github.com/syedammarsuhail/secure-supply-chain-demo/actions/runs/51182694896
+
+1. No secrets in Git: 10:33PM INF no leaks found
+1. No secrets in Git: 10:33PM WRN leaks found: 1   <- expected: the fake token created during the run
+5. Runtime: Falco sees an attack: 22:34:39.597895229: Warning Sensitive file opened for reading by non-trusted program | file=/etc/shadow gparent=<NA> ggparent=<NA> gggparent=<NA> evt_type=openat user=root user_uid=0 user_loginuid=-1 process=cat proc_exepath=/
+5. Runtime: Falco sees an attack: PASS: Falco reported the attack
+4. Deploy: Kyverno allows only our signed image: PASS: signed image accepted
+4. Deploy: Kyverno allows only our signed image: Error from server: error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-verify-signature-and-sbom" denied the request: Policy verify-signature-and-sbom failed: image signat
+4. Deploy: Kyverno allows only our signed image: PASS: unsigned image rejected
+4. Deploy: Kyverno allows only our signed image: Error from server: error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-verify-signature-and-sbom" denied the request: Policy verify-signature-and-sbom failed: image signat
+4. Deploy: Kyverno allows only our signed image: PASS: image signed by a stranger rejected
+4. Deploy: Kyverno allows only our signed image: Error from server: error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-verify-signature-and-sbom" denied the request: Policy verify-signature-and-sbom failed: image signat
+4. Deploy: Kyverno allows only our signed image: PASS: unsigned init container rejected
+4. Deploy: Kyverno allows only our signed image: Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy trusted-registry-by-digest failed: images must come from our registry and be pinned b
+4. Deploy: Kyverno allows only our signed image: PASS: image from another registry rejected
+4. Deploy: Kyverno allows only our signed image: Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy harden-pods failed: pods must run as non-root
+4. Deploy: Kyverno allows only our signed image: PASS: root pod rejected
+4. Deploy: Kyverno allows only our signed image: PASS: signed image with SBOM is running
+4. Deploy: Kyverno allows only our signed image: Error from server: admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-verify-signature-and-sbom" denied the request: Policy verify-signature-and-sbom failed: image signature check failed: not signed 
+4. Deploy: Kyverno allows only our signed image: PASS: unsigned debug container rejected

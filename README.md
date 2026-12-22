@@ -55,11 +55,16 @@ No private key is stored anywhere.
 | Attack inside a running container | Falco alert | 5 |
 | Tampered pipeline dependency | Actions and base images pinned by SHA | workflow file |
 
+## Results
+
+- [Passing run](https://github.com/syedammarsuhail/secure-supply-chain-demo/actions/runs/51187481075) and [its key output](docs/evidence/pipeline-results.txt).
+- [The first run](https://github.com/syedammarsuhail/secure-supply-chain-demo/actions/runs/51182694896) was **stopped by the Trivy gate** (5 fixable HIGH findings in libraries bundled with `pip`). The fix was to remove `pip` from the runtime image, not to loosen the gate.
+
 ## Verify it yourself
 
 ```bash
-cosign verify ghcr.io/OWNER/REPO@sha256:DIGEST \
-  --certificate-identity https://github.com/OWNER/REPO/.github/workflows/pipeline.yml@refs/heads/main \
+cosign verify ghcr.io/syedammarsuhail/secure-supply-chain-demo@sha256:481064c232e39af2dd626e0c045f53321989144c6a3a1b4428a258700c92dea7 \
+  --certificate-identity https://github.com/syedammarsuhail/secure-supply-chain-demo/.github/workflows/pipeline.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
